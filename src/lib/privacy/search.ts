@@ -1,27 +1,9 @@
 /**
  * Address-bar search.
  *
- * Choosing a search engine here is constrained by the same limit as the rest of
- * the shell: pages load in an iframe, and almost every mainstream engine sends
- * `X-Frame-Options: DENY` or a restrictive `frame-ancestors`. The browser
- * enforces that before any of MiniTor's code runs.
- *
- * DuckDuckGo was the previous default, which meant every search ended on the
- * "refuses to be embedded" screen instead of results — the feature was
- * reachable but non-functional. Verified by loading each candidate in a real
- * iframe rather than trusting its headers (the `lite.` and `html.` DuckDuckGo
- * endpoints advertise no framing headers to curl and still refuse to frame):
- *
- *   marginalia-search.com   frames, returns results
- *   wiby.me                 frames, returns results
- *   duckduckgo.com          refused  (x-frame-options: SAMEORIGIN)
- *   lite/html.duckduckgo    refused
- *   startpage.com           refused
- *   brave / mojeek          refused  (frame-ancestors)
- *
- * Marginalia is the default: it is a general-purpose, privacy-respecting index
- * whose results render in the frame. The others are offered so a search that
- * finds nothing useful is one click from an engine that will.
+ * Queries are rendered in MiniTor's own results view. Provider APIs return
+ * structured result data, so framing rules no longer decide whether search
+ * works. Provider choice is passed to the API route for scoped searches.
  */
 
 export type SearchEngine = {
@@ -36,23 +18,30 @@ export type SearchEngine = {
 
 export const SEARCH_ENGINES: readonly SearchEngine[] = [
   {
+    id: 'all',
+    name: 'All sources',
+    prefix: 'https://minitor.local/search?provider=all&q=',
+    embeds: true,
+    blurb: 'Combines Marginalia, Wiby, and Wikipedia when available.',
+  },
+  {
     id: 'marginalia',
     name: 'Marginalia',
-    prefix: 'https://marginalia-search.com/search?query=',
+    prefix: 'https://minitor.local/search?provider=marginalia&q=',
     embeds: true,
     blurb: 'Independent index that favours small, non-commercial pages.',
   },
   {
     id: 'wiby',
     name: 'Wiby',
-    prefix: 'https://wiby.me/?q=',
+    prefix: 'https://minitor.local/search?provider=wiby&q=',
     embeds: true,
     blurb: 'Hand-curated index of lightweight pages.',
   },
   {
     id: 'wikipedia',
     name: 'Wikipedia',
-    prefix: 'https://en.wikipedia.org/w/index.php?search=',
+    prefix: 'https://minitor.local/search?provider=wikipedia&q=',
     embeds: true,
     blurb: 'Searches Wikipedia directly.',
   },
@@ -65,7 +54,7 @@ export const SEARCH_ENGINES: readonly SearchEngine[] = [
   },
 ];
 
-export const DEFAULT_ENGINE_ID = 'marginalia';
+export const DEFAULT_ENGINE_ID = 'all';
 
 export function engineById(id: string): SearchEngine {
   // Falling back to the default keeps a stale or hand-edited id from making the
@@ -98,6 +87,7 @@ export function queryFromSearchUrl(href: string): string | null {
   }
 
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (host === 'minitor.local' && url.pathname === '/search') return url.searchParams.get('q')?.trim() || null;
   const isSearchHost = SEARCH_ENGINES.some((engine) => {
     try {
       return new URL(engine.prefix).hostname.toLowerCase().replace(/^www\./, '') === host;

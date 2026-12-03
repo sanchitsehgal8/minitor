@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:search-live": "vite-node --config vitest.config.ts scripts/evaluate-search.ts",
     "test:watch": "vitest",
     "db:push": "prisma db push --schema=database/schema.prisma",
     "db:generate": "prisma generate --schema=database/schema.prisma",

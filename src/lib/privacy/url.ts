@@ -105,6 +105,9 @@ export function upgradeToHttps(href: string): string {
 export function formatForDisplay(href: string): string {
   try {
     const url = new URL(href);
+    if (url.hostname === 'minitor.local' && url.pathname === '/search') {
+      return url.searchParams.get('q')?.trim() || 'Search';
+    }
     const path = url.pathname === '/' && !url.search && !url.hash ? '' : url.pathname;
     return `${url.host}${path}${url.search}${url.hash}`;
   } catch {

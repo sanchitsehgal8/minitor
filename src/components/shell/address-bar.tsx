@@ -202,7 +202,7 @@ export function AddressBar({
           placeholder="Search, or type a URL"
           onFocus={(event) => {
             setIsEditing(true);
-            setDraft(value);
+            setDraft(formatForDisplay(value));
             event.currentTarget.select();
           }}
           onBlur={() => setIsEditing(false)}

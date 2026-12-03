@@ -111,7 +111,12 @@ function mapTab(state: BrowserState, id: string, fn: (tab: Tab) => Tab): Browser
 function titleFor(view: TabView, fallback: string): string {
   if (view.kind === 'page' || view.kind === 'not-embeddable' || view.kind === 'insecure-interstitial') {
     try {
-      return new URL(view.href, 'https://minitor.local').hostname;
+      const url = new URL(view.href, 'https://minitor.local');
+      if (url.hostname === 'minitor.local' && url.pathname === '/search') {
+        const query = url.searchParams.get('q')?.trim();
+        return query ? `Search: ${query.slice(0, 48)}` : 'Search';
+      }
+      return url.hostname;
     } catch {
       return fallback;
     }

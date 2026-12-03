@@ -147,6 +147,9 @@ export function isKnownEmbeddable(href: string): boolean {
   } catch {
     return false;
   }
+  if (hostname === 'minitor.local') {
+    try { return new URL(href).pathname === '/search'; } catch { return false; }
+  }
   if (ALLOWED_HOSTNAMES.has(hostname)) return true;
   return [...ALLOWED_HOSTNAMES].some((allowed) => {
     const suffix = allowed.split('.').slice(-2).join('.');

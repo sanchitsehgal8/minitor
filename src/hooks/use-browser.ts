@@ -227,6 +227,10 @@ export function useBrowser(isPrivate: boolean, searchEngineId: string = DEFAULT_
 function titleFromHref(href: string): string {
   try {
     const url = new URL(href, 'https://minitor.local');
+    if (url.hostname === 'minitor.local' && url.pathname === '/search') {
+      const query = url.searchParams.get('q')?.trim();
+      return query ? `Search: ${query.slice(0, 48)}` : 'Search';
+    }
     const last = url.pathname.split('/').filter(Boolean).pop();
     const readable = last ? decodeURIComponent(last).replace(/_/g, ' ') : '';
     return readable ? `${readable} — ${url.hostname}` : url.hostname;

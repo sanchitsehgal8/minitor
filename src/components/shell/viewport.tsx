@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/icons';
 import { LogoMark } from '@/components/ui/logo';
 import { SiteMark } from '@/components/ui/panel-states';
+import { SearchResults } from '@/components/search/search-results';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 
 const ENTER_EASE = [0.16, 1, 0.3, 1] as const;
@@ -46,6 +47,7 @@ export function Viewport({
       return <StartPage isPrivate={isPrivate} onNavigate={onNavigate} />;
 
     case 'page':
+      if (isMiniTorSearch(view.href)) return <SearchResults href={view.href} onNavigate={onNavigate} />;
       return (
         <iframe
           // reloadToken in the key forces a remount, which is the only reliable
@@ -87,6 +89,11 @@ export function Viewport({
       return exhaustive;
     }
   }
+}
+
+function isMiniTorSearch(href: string): boolean {
+  try { const url = new URL(href); return url.hostname === 'minitor.local' && url.pathname === '/search'; }
+  catch { return false; }
 }
 
 /* ── Start page ─────────────────────────────────────────────────────────── */

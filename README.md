@@ -51,7 +51,7 @@ landing page, in the API types, and inside the app itself.
 | Capability | Status | Notes |
 |---|---|---|
 | Tabbed navigation, back/forward/reload | **Real** | Own per-tab navigation stack; pages load in an iframe, so browsing is limited to a curated list of sites that permit framing |
-| Address-bar search | **Real** | Defaults to Marginalia, one of the few engines that permits framing. Verified by loading each candidate in a real iframe — see below |
+| Address-bar search | **Real** | MiniTor fetches structured results from Marginalia, Wiby and Wikipedia APIs, merges and ranks them, and reports provider failures. Result links open in a separate browser tab. |
 | History and bookmarks per account | **Real** | Prisma-backed, survives refresh, logout, and login elsewhere |
 | Private mode | **Real** | Writes nothing; refused server-side, not merely hidden client-side |
 | HTTPS-only enforcement | **Real** | Pure URL-scheme inspection, works on any URL typed in |
@@ -275,14 +275,14 @@ These are deliberate, and stated rather than hidden:
 - **Browsing is limited to sites that allow framing.** Most large sites send
   `X-Frame-Options`, and the shell explains this rather than showing a blank
   frame.
-- **Search cannot use a mainstream engine.** DuckDuckGo, Startpage, Brave and
-  Mojeek all refuse framing, so results would never render. The default is
-  Marginalia, with Wiby and Wikipedia offered alongside it — each verified by
-  loading it in a real iframe rather than by trusting its headers, since the
-  `lite.` and `html.` DuckDuckGo endpoints advertise no framing headers and
-  still refuse. Searching a DuckDuckGo URL directly still works, but opens in a
-  real browser tab; the refusal screen offers the same query on an engine that
-  does render.
+- **Search coverage depends on independent indexes.** The default federates
+  Marginalia, Wiby and Wikipedia, deduplicates and ranks their actual results,
+  and falls back to the other providers when a selected index returns fewer
+  than five results. Marginalia's shared public API key is rate-limited; set
+  `MARGINALIA_API_KEY` for a registered key. Wiby is a small-page index and
+  Wikipedia only covers its own encyclopedia, so these free sources do not
+  provide comprehensive news coverage or match commercial web search breadth.
+  The results page identifies provider errors and does not synthesize results.
 - **Monitoring marks a site for tracking; it does not run background jobs.**
   There is no scheduler — the flag is honest about being a list, and re-scans
   happen when you open the site.

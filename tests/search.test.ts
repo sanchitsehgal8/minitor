@@ -63,10 +63,13 @@ describe('address bar search routing', () => {
     }
   });
 
-  it('honours an explicitly chosen engine', () => {
+  it('routes an explicitly chosen provider through MiniTor results', () => {
     const result = parseAddressBarInput('onion routing', 'wiby');
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.target.hostname).toBe('wiby.me');
+    if (result.ok) {
+      expect(result.target.hostname).toBe('minitor.local');
+      expect(new URL(result.target.href).searchParams.get('provider')).toBe('wiby');
+    }
   });
 
   it('still treats anything host-shaped as a URL, not a search', () => {

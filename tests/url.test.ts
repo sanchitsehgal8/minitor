@@ -62,6 +62,10 @@ describe('formatForDisplay', () => {
     expect(formatForDisplay('https://example.com/')).toBe('example.com');
     expect(formatForDisplay('https://example.com/docs?x=1')).toBe('example.com/docs?x=1');
   });
+
+  it('shows the search query instead of MiniTor’s internal results URL', () => {
+    expect(formatForDisplay('https://minitor.local/search?provider=all&q=onion+routing')).toBe('onion routing');
+  });
 });
 
 describe('baseDomain', () => {
