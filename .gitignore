@@ -45,3 +45,4 @@ next-env.d.ts
 
 # playwright (dev-only, installed with --no-save)
 /test-results
+.env*
