@@ -5,7 +5,7 @@ import { searchWeb, type SearchProvider } from '@/lib/privacy/web-search';
 
 export const dynamic = 'force-dynamic';
 
-const allowed = new Set<SearchProvider>(['marginalia', 'wiby', 'wikipedia']);
+const allowed = new Set<SearchProvider>(['brave', 'marginalia', 'wiby', 'wikipedia']);
 
 export async function GET(request: NextRequest) {
   return guard(async () => {

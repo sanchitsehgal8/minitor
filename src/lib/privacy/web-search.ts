@@ -1,4 +1,4 @@
-export type SearchProvider = 'marginalia' | 'wiby' | 'wikipedia';
+export type SearchProvider = 'brave' | 'marginalia' | 'wiby' | 'wikipedia';
 
 export type WebSearchResult = {
   title: string;
@@ -40,6 +40,10 @@ function hasQueryTerm(text: string, term: string): boolean {
       ? `${term}es`
       : `${term}s`;
   return tokens.includes(plural);
+}
+
+function normalizedText(text: string): string {
+  return text.normalize('NFKC').toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
 }
 
 function stripHtml(text: string): string {
@@ -85,7 +89,7 @@ async function searchMarginalia(query: string, page: number): Promise<ProviderRe
   const results = rows.map((row, index) => {
     const item = row as Record<string, unknown>;
     const result = cleanResult({ title: item.title, url: item.url, description: item.description }, 'marginalia');
-    if (result) result.score = 0.22 / Math.sqrt(index + 1);
+    if (result) result.score = 0.06 / Math.sqrt(index + 1);
     return result;
   }).filter((x): x is WebSearchResult => x !== null);
   return { results };
@@ -98,7 +102,26 @@ async function searchWiby(query: string, page: number): Promise<ProviderResponse
   const results = data.map((row, index) => {
     const item = row as Record<string, unknown>;
     const result = cleanResult({ title: item.Title, url: item.URL, description: item.Description || item.Snippet }, 'wiby');
-    if (result) result.score = 0.22 / Math.sqrt(index + 1);
+    if (result) result.score = 0.06 / Math.sqrt(index + 1);
+    return result;
+  }).filter((x): x is WebSearchResult => x !== null);
+  return { results };
+}
+
+async function searchBrave(query: string, page: number): Promise<ProviderResponse> {
+  const apiKey = process.env.BRAVE_SEARCH_API_KEY;
+  if (!apiKey) throw new Error('Brave Search is not configured');
+  const url = new URL('https://api.search.brave.com/res/v1/web/search');
+  url.searchParams.set('q', query);
+  url.searchParams.set('count', '20');
+  if (page > 1) url.searchParams.set('offset', String(Math.min(page - 1, 9)));
+  const data = await getJson(url, { 'X-Subscription-Token': apiKey, Accept: 'application/json' });
+  const rows = (data as { web?: { results?: unknown } }).web?.results;
+  if (!Array.isArray(rows)) throw new Error('Provider returned an unexpected response');
+  const results = rows.map((row, index) => {
+    const item = row as Record<string, unknown>;
+    const result = cleanResult({ title: item.title, url: item.url, description: item.description }, 'brave');
+    if (result) result.score = 0.14 / Math.sqrt(index + 1);
     return result;
   }).filter((x): x is WebSearchResult => x !== null);
   return { results };
@@ -122,36 +145,43 @@ async function searchWikipedia(query: string, page: number): Promise<ProviderRes
     const item = row as Record<string, unknown>;
     const title = typeof item.title === 'string' ? item.title : '';
     const result = cleanResult({ title, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`, description: item.snippet }, 'wikipedia');
-    if (result) result.score = 0.22 / Math.sqrt(index + 1);
+    if (result) result.score = 0.06 / Math.sqrt(index + 1);
     return result;
   }).filter((x): x is WebSearchResult => x !== null);
   return { results, ...(corrected ? { suggestion: corrected } : {}) };
 }
 
 const providers: Record<SearchProvider, (query: string, page: number) => Promise<ProviderResponse>> = {
-  marginalia: searchMarginalia, wiby: searchWiby, wikipedia: searchWikipedia,
+  brave: searchBrave, marginalia: searchMarginalia, wiby: searchWiby, wikipedia: searchWikipedia,
 };
+
+const configuredProviders: SearchProvider[] = ['marginalia', 'wiby', 'wikipedia'];
+if (process.env.BRAVE_SEARCH_API_KEY) configuredProviders.unshift('brave');
 
 function relevance(result: WebSearchResult, query: string): number {
   const terms = queryTerms(query);
   if (!terms.length) return 0;
-  const title = result.title.toLocaleLowerCase();
-  const text = `${title} ${result.description}`.toLocaleLowerCase();
+  const title = normalizedText(result.title);
+  const description = normalizedText(result.description);
+  const queryText = normalizedText(query);
+  const text = `${title} ${description}`;
   const matchedTitle = terms.filter((term) => hasQueryTerm(title, term)).length;
   const matched = terms.filter((term) => hasQueryTerm(text, term)).length;
   const coverage = matched / terms.length;
-  const exactPhrase = text.includes(query.toLocaleLowerCase()) ? 0.16 : 0;
   const titleCoverage = matchedTitle / terms.length;
+  const exactTitle = title === queryText ? 0.9 : 0;
+  const titlePhrase = queryText.length > 2 && title.includes(queryText) ? 0.3 : 0;
+  const descriptionPhrase = queryText.length > 2 && description.includes(queryText) ? 0.08 : 0;
   const titleWords = title.match(/[\p{L}\p{N}]+/gu) ?? [];
   // When a result is the canonical page for the query's entity and its snippet
   // confirms the remaining terms, prefer it to a longer guide/outline title.
   const canonicalEntity = terms.length > 1 && coverage === 1 && titleWords.length === 1 && terms.includes(titleWords[0]!) ? 0.18 : 0;
   const sourceQuality = /\.gov$|\.edu$|wikipedia\.org$|developer\.mozilla\.org$|rfc-editor\.org$/.test(result.source) ? 0.08 : 0;
   const providerVotes = Math.min(result.providers.length, 3) * 0.035;
-  return coverage * 0.52 + titleCoverage * 0.28 + exactPhrase + canonicalEntity + sourceQuality + providerVotes;
+  return exactTitle + titlePhrase + descriptionPhrase + coverage * 0.52 + titleCoverage * 0.28 + canonicalEntity + sourceQuality + providerVotes;
 }
 
-function rankAndMerge(results: WebSearchResult[], query: string): WebSearchResult[] {
+export function rankAndMerge(results: WebSearchResult[], query: string): WebSearchResult[] {
   const merged = new Map<string, WebSearchResult>();
   const titleKeys = new Map<string, string>();
   for (const result of results) {
@@ -190,7 +220,7 @@ export function filterIncidentalSingleWordMatches(results: WebSearchResult[], qu
 export async function searchWeb(queryInput: string, provider: SearchProvider | 'all' = 'all', page = 1) {
   const query = normalizeQuery(queryInput);
   if (!query) return { query, results: [], providers: [] as ProviderStatus[], page, hasMore: false };
-  const selected: SearchProvider[] = provider === 'all' ? ['marginalia', 'wiby', 'wikipedia'] : [provider];
+  const selected: SearchProvider[] = provider === 'all' ? configuredProviders : [provider];
   const run = async (ids: SearchProvider[]) => Promise.all(ids.map(async (id) => {
     try {
       const response = await providers[id](query, page);
@@ -203,7 +233,7 @@ export async function searchWeb(queryInput: string, provider: SearchProvider | '
   // should not turn a real query into a dead end. Expand to the other licensed
   // indexes when the selected provider errors or returns fewer than five hits.
   if (provider !== 'all' && settled[0]!.results.length < 5) {
-    const fallbacks = (['marginalia', 'wiby', 'wikipedia'] as SearchProvider[]).filter((id) => id !== provider);
+    const fallbacks = configuredProviders.filter((id) => id !== provider);
     settled = [...settled, ...await run(fallbacks)];
   }
   const rankingQuery = settled.find((item) => item.status.suggestion)?.status.suggestion ?? query;

@@ -22,7 +22,14 @@ export const SEARCH_ENGINES: readonly SearchEngine[] = [
     name: 'All sources',
     prefix: 'https://minitor.local/search?provider=all&q=',
     embeds: true,
-    blurb: 'Combines Marginalia, Wiby, and Wikipedia when available.',
+    blurb: 'Combines Brave Search, Marginalia, Wiby, and Wikipedia when configured and available.',
+  },
+  {
+    id: 'brave',
+    name: 'Brave Search',
+    prefix: 'https://minitor.local/search?provider=brave&q=',
+    embeds: true,
+    blurb: 'Broad independent web index. Configure BRAVE_SEARCH_API_KEY to enable it.',
   },
   {
     id: 'marginalia',

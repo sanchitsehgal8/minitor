@@ -6,7 +6,7 @@ import type { ProviderStatus, SearchProvider, WebSearchResult } from '@/lib/priv
 import { SearchIcon, ArrowRightIcon } from '@/components/ui/icons';
 
 type Payload = { query: string; results: WebSearchResult[]; providers: ProviderStatus[]; page: number; hasMore: boolean; error?: string };
-const labels: Record<SearchProvider, string> = { marginalia: 'Marginalia', wiby: 'Wiby', wikipedia: 'Wikipedia' };
+const labels: Record<SearchProvider, string> = { brave: 'Brave Search', marginalia: 'Marginalia', wiby: 'Wiby', wikipedia: 'Wikipedia' };
 
 export function SearchResults({ href, onNavigate }: { readonly href: string; readonly onNavigate: NavigateFn }) {
   const parsed = new URL(href, 'https://minitor.local');
@@ -71,9 +71,9 @@ export function SearchResults({ href, onNavigate }: { readonly href: string; rea
       {data && data.results.length > 0 && <ol className="mt-5 divide-y divide-white/[0.06]">
         {data.results.map((result, index) => <li key={`${result.url}-${index}`} className="py-5">
           <p className="text-xs text-verdigris-bright">{result.source}<span className="px-1.5 text-ash">·</span>{result.providers.map((id) => labels[id]).join(', ')}</p>
-          <a href={result.url} onClick={(event) => { event.preventDefault(); onNavigate(result.url, { allowUnlisted: true }); }} className="mt-1 inline-block font-body text-lg font-medium text-parchment decoration-verdigris-bright/70 underline-offset-4 hover:text-verdigris-glow hover:underline">
-            {result.title}<span className="sr-only"> (opens in a new tab)</span>
-          </a>
+          <button type="button" onClick={() => onNavigate(result.url, { allowUnlisted: true })} className="mt-1 inline-block text-left font-body text-lg font-medium text-parchment decoration-verdigris-bright/70 underline-offset-4 hover:text-verdigris-glow hover:underline">
+            {result.title}<span className="sr-only"> (opens in MiniTor)</span>
+          </button>
           <p className="mt-1 break-all font-mono text-[11px] text-ash">{result.url}</p>
           {result.description && <p className="mt-2 max-w-3xl text-sm leading-6 text-ash-light">{result.description}</p>}
         </li>)}
