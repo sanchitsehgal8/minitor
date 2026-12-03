@@ -43,7 +43,7 @@ const LAYERS = [
     name: 'Storage layer',
     role: 'What persists',
     parts: ['User accounts', 'History entries', 'Bookmarks', 'Saved scans'],
-    note: 'Prisma over SQLite locally, Postgres when hosted. A private tab never reaches this layer.',
+    note: 'Prisma-backed storage on Postgres. A private tab never reaches this layer.',
   },
 ] as const;
 

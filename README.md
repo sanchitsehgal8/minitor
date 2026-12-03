@@ -15,7 +15,7 @@ it contacts, what MiniTor's rules would block, and an explainable privacy score.
 ```bash
 npm install                # also generates the Prisma client
 cp .env.example .env       # then set NEXTAUTH_SECRET (see below)
-npm run db:setup           # creates the SQLite database and seeds a demo account
+npm run db:setup           # applies schema and seeds a demo account
 npm run dev                # http://localhost:3000
 ```
 
@@ -35,9 +35,9 @@ It comes with browsing history, bookmarks and eight saved scans, so every
 screen has something to show on first run. You can also create your own account
 from `/signup`.
 
-> The database file (`database/dev.db`) is **not** committed — it would hold real
-> account rows and password hashes. `npm run db:setup` recreates it
-> deterministically instead.
+> Database snapshots are **not** committed — they may hold real account rows and
+> password hashes. `npm run db:setup` recreates seed data deterministically
+> instead.
 
 ---
 
@@ -97,7 +97,7 @@ committed template.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `DATABASE_URL` | yes | Connection string. For SQLite the path is resolved **relative to the schema file**, so `file:./dev.db` creates `database/dev.db` |
+| `DATABASE_URL` | yes | Postgres connection string used by Prisma |
 | `NEXTAUTH_SECRET` | yes | Signs the JWT session cookie. Generate with `openssl rand -base64 32`. Auth fails in production without it |
 | `NEXTAUTH_URL` | yes | Canonical origin NextAuth builds callback URLs from. Must match the port actually served (`http://localhost:3000` in development) |
 
@@ -231,16 +231,14 @@ demo genuinely blocking 6/6 tracker requests.
 
 ## Deploying
 
-SQLite does not work on Vercel's filesystem, so switch to Postgres:
+This repo is already configured for Postgres-backed hosting.
 
-1. In [`database/schema.prisma`](database/schema.prisma), change the datasource
-   `provider` from `"sqlite"` to `"postgresql"`. Prisma requires this to be a
-   literal, so it cannot be driven by an env var.
-2. Set these environment variables in the project:
+1. Set these environment variables in the project:
    - `DATABASE_URL` — the Postgres/Supabase connection string
    - `NEXTAUTH_SECRET` — `openssl rand -base64 32`
    - `NEXTAUTH_URL` — the deployment URL, e.g. `https://minitor.vercel.app`
-3. Run `npm run db:push` against that database once.
+2. Run `npm run db:push` against that database once.
+3. Optional: run `npm run db:seed` if you want the demo account and sample data.
 4. Deploy. `npm run build` generates the client as part of the build.
 
 Search is already provider-portable: [`src/lib/db/search.ts`](src/lib/db/search.ts)

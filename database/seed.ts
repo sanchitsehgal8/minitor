@@ -2,11 +2,10 @@
  * Seeds a fresh database with one demo account and enough realistic activity
  * that every screen has something to show on first run.
  *
- * Why this exists: `database/dev.db` is deliberately NOT committed. It held
- * real account rows and bcrypt hashes, which do not belong in version control,
- * and a binary SQLite file is not a reviewable artefact anyway. This script is
- * the reproducible replacement — an evaluator runs `npm run db:setup` and gets
- * the same data every time.
+ * Why this exists: committed database snapshots are intentionally avoided
+ * because they can contain real account rows and password hashes. This script
+ * is the reproducible replacement — an evaluator runs `npm run db:setup` and
+ * gets the same data every time.
  *
  * Idempotent: re-running replaces the demo user's rows rather than duplicating
  * them, so it is safe to run repeatedly during development.

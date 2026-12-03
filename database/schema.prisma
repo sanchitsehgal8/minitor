@@ -1,12 +1,12 @@
-// Local dev uses SQLite. Prisma requires the provider to be a literal, so
-// deploying to Postgres/Supabase means changing `provider` below to
-// "postgresql" and pointing DATABASE_URL at that database — see README.
+// Production and hosted environments use Postgres. Prisma requires datasource
+// provider to be a literal, so this stays `postgresql` and DATABASE_URL picks
+// the target database.
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -46,10 +46,9 @@ model HistoryEntry {
 
 // A stored website privacy scan.
 //
-// `payload` holds the full ScanResult as JSON. SQLite has no JSON column type,
-// so it is stored as text and parsed on read. Normalising requests and cookies
-// into their own tables would add several joins for data that is only ever read
-// back as one whole report.
+// `payload` holds the full ScanResult as JSON text and is parsed on read.
+// Keeping the report denormalised avoids extra joins for data that is read
+// back as one whole object.
 model ScanRecord {
   id            String   @id @default(cuid())
   userId        String
