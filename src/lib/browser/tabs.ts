@@ -25,7 +25,7 @@ export type TabView =
   /** Loading or loaded in the iframe. */
   | { readonly kind: 'page'; readonly href: string }
   /** http:// URL awaiting explicit user consent (spec §6). */
-  | { readonly kind: 'insecure-interstitial'; readonly href: string }
+  | { readonly kind: 'insecure-interstitial'; readonly href: string; readonly allowUnlisted?: boolean }
   /** Not on the curated allowlist — explain X-Frame-Options. */
   | { readonly kind: 'not-embeddable'; readonly href: string }
   /** Malformed input or unsupported scheme. */
@@ -90,7 +90,7 @@ export function activeTab(state: BrowserState): Tab {
  * It is an argument rather than a sentinel appended to the URL so that consent
  * cannot be forged by typing a magic fragment into the address bar.
  */
-export type NavigateFn = (input: string, options?: { readonly allowInsecure?: boolean }) => void;
+export type NavigateFn = (input: string, options?: { readonly allowInsecure?: boolean; readonly allowUnlisted?: boolean }) => void;
 
 export type BrowserAction =
   | { readonly type: 'open-tab'; readonly isPrivate: boolean }

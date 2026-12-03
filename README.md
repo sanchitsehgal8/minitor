@@ -85,8 +85,9 @@ This distinction is carried in the type system, not just in copy:
 | `npm run db:push` | Apply the schema without seeding |
 | `npm run db:studio` | Browse the database |
 
-Every Prisma command passes `--schema=database/schema.prisma`, because the
-schema does not live in Prisma's default `prisma/` directory.
+The production Postgres schema is `database/schema.prisma`; local development
+uses `database/schema.sqlite.prisma`. The npm scripts select the schema so the
+SQLite workflow remains unchanged locally.
 
 ---
 
@@ -97,7 +98,8 @@ committed template.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `DATABASE_URL` | yes | Postgres connection string used by Prisma |
+| `DATABASE_URL` | yes | Local: `file:./dev.db`. Production: a Postgres connection string |
+| `DIRECT_URL` | For pooled Postgres | Direct/session connection used for Prisma schema changes; Supabase session pooler uses port `5432` |
 | `NEXTAUTH_SECRET` | yes | Signs the JWT session cookie. Generate with `openssl rand -base64 32`. Auth fails in production without it |
 | `NEXTAUTH_URL` | yes | Canonical origin NextAuth builds callback URLs from. Must match the port actually served (`http://localhost:3000` in development) |
 
@@ -231,15 +233,27 @@ demo genuinely blocking 6/6 tracker requests.
 
 ## Deploying
 
-This repo is already configured for Postgres-backed hosting.
+Local development remains SQLite-backed: copy `.env.example` to `.env`, then
+run `npm run db:setup` and `npm run dev`. The dev script generates the SQLite
+Prisma client. `npm run db:push` and `npm run db:studio` also target local
+SQLite.
 
-1. Set these environment variables in the project:
-   - `DATABASE_URL` — the Postgres/Supabase connection string
+Vercel builds use the PostgreSQL schema in `database/schema.prisma`.
+
+1. Create a Postgres database (Neon or Supabase, for example), then set these
+   Vercel project environment variables for Production (and Preview if needed):
+   - `DATABASE_URL` — Postgres runtime URL. For the Supabase Transaction Pooler use port `6543` with `pgbouncer=true&sslmode=require`.
+   - `DIRECT_URL` — direct or Supabase Session Pooler URL for Prisma schema commands; Session Pooler uses port `5432`.
    - `NEXTAUTH_SECRET` — `openssl rand -base64 32`
    - `NEXTAUTH_URL` — the deployment URL, e.g. `https://minitor.vercel.app`
-2. Run `npm run db:push` against that database once.
-3. Optional: run `npm run db:seed` if you want the demo account and sample data.
-4. Deploy. `npm run build` generates the client as part of the build.
+2. Set both Postgres URLs locally for one command and run
+   `DATABASE_URL='postgresql://USER.PROJECT:PASSWORD@POOLER_HOST:6543/postgres?pgbouncer=true&sslmode=require' DIRECT_URL='postgresql://USER.PROJECT:PASSWORD@POOLER_HOST:5432/postgres?sslmode=require' npm run db:push:prod`
+   to create/update the production tables. Replace placeholders with values
+   from the database provider. The ordinary `db:push` remains SQLite-only.
+3. Deploy the `main` branch from Vercel or run `npx vercel --prod`. The
+   production build generates the PostgreSQL Prisma client.
+4. Set `NEXTAUTH_URL` to the final production origin, redeploy if needed, then
+   verify sign-up/login plus bookmarks, history, and scan persistence.
 
 Search is already provider-portable: [`src/lib/db/search.ts`](src/lib/db/search.ts)
 adds Prisma's `mode: 'insensitive'` only when `DATABASE_URL` points at Postgres,

@@ -69,7 +69,7 @@ export function useBrowser(isPrivate: boolean, searchEngineId: string = DEFAULT_
   );
 
   const navigate = useCallback(
-    (input: string, options?: { readonly allowInsecure?: boolean }) => {
+    (input: string, options?: { readonly allowInsecure?: boolean; readonly allowUnlisted?: boolean }) => {
       const tabId = state.activeTabId;
       const target = selectActiveTab(state);
 
@@ -118,13 +118,13 @@ export function useBrowser(isPrivate: boolean, searchEngineId: string = DEFAULT_
         dispatch({
           type: 'set-view',
           id: tabId,
-          view: { kind: 'insecure-interstitial', href },
+          view: { kind: 'insecure-interstitial', href, allowUnlisted: options?.allowUnlisted },
           recordHistory: false,
         });
         return;
       }
 
-      if (!isKnownEmbeddable(href)) {
+      if (!isKnownEmbeddable(href) && !options?.allowUnlisted) {
         dispatch({
           type: 'set-view',
           id: tabId,

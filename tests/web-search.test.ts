@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeQuery, queryTerms } from '@/lib/privacy/web-search';
+import { filterIncidentalSingleWordMatches, normalizeQuery, queryTerms, type WebSearchResult } from '@/lib/privacy/web-search';
 
 describe('web search query processing', () => {
   it('normalizes unicode forms, controls, and repeated whitespace', () => {
@@ -17,5 +17,13 @@ describe('web search query processing', () => {
   it('handles punctuation-only and stop-word-only queries', () => {
     expect(queryTerms('...!?')).toEqual([]);
     expect(queryTerms('what is it')).toEqual([]);
+  });
+
+  it('drops one-word matches that appear only incidentally in a snippet', () => {
+    const results: WebSearchResult[] = [
+      { title: 'Michael (Glee)', url: 'https://en.wikipedia.org/wiki/Michael_(Glee)', description: 'A quoted social media post said crazyyyy.', source: 'en.wikipedia.org', providers: ['wikipedia'], score: 0.8 },
+      { title: 'Crazyyyy example page', url: 'https://example.org/crazyyyy', description: 'About crazyyyy.', source: 'example.org', providers: ['wiby'], score: 0.5 },
+    ];
+    expect(filterIncidentalSingleWordMatches(results, 'crazyyyy').map((result) => result.title)).toEqual(['Crazyyyy example page']);
   });
 });

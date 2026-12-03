@@ -21,6 +21,27 @@ export function queryTerms(query: string): string[] {
   return [...new Set(normalizeQuery(query).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].filter((term) => !stop.has(term));
 }
 
+function hasQueryTerm(text: string, term: string): boolean {
+  const tokens: string[] = text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (tokens.includes(term)) return true;
+  // Match ordinary singular/plural forms without substring matches such as
+  // `cat` inside `education` or `art` inside `earth`.
+  const singular = term.endsWith('ies') && term.length > 4
+    ? `${term.slice(0, -3)}y`
+    : term.endsWith('es') && /(ches|shes|xes|zes|sses)$/.test(term)
+      ? term.slice(0, -2)
+      : term.endsWith('s') && !/(ss|us|is|ws|ics)$/.test(term)
+        ? term.slice(0, -1)
+        : null;
+  if (singular && tokens.includes(singular)) return true;
+  const plural = term.endsWith('y') && term.length > 2
+    ? `${term.slice(0, -1)}ies`
+    : /(s|x|z|ch|sh)$/.test(term)
+      ? `${term}es`
+      : `${term}s`;
+  return tokens.includes(plural);
+}
+
 function stripHtml(text: string): string {
   return decodeEntities(text.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
@@ -116,8 +137,8 @@ function relevance(result: WebSearchResult, query: string): number {
   if (!terms.length) return 0;
   const title = result.title.toLocaleLowerCase();
   const text = `${title} ${result.description}`.toLocaleLowerCase();
-  const matchedTitle = terms.filter((term) => title.includes(term)).length;
-  const matched = terms.filter((term) => text.includes(term)).length;
+  const matchedTitle = terms.filter((term) => hasQueryTerm(title, term)).length;
+  const matched = terms.filter((term) => hasQueryTerm(text, term)).length;
   const coverage = matched / terms.length;
   const exactPhrase = text.includes(query.toLocaleLowerCase()) ? 0.16 : 0;
   const titleCoverage = matchedTitle / terms.length;
@@ -160,6 +181,12 @@ function rankAndMerge(results: WebSearchResult[], query: string): WebSearchResul
     .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
 }
 
+export function filterIncidentalSingleWordMatches(results: WebSearchResult[], query: string): WebSearchResult[] {
+  const terms = queryTerms(query);
+  if (terms.length !== 1) return results;
+  return results.filter((result) => hasQueryTerm(result.title, terms[0]!));
+}
+
 export async function searchWeb(queryInput: string, provider: SearchProvider | 'all' = 'all', page = 1) {
   const query = normalizeQuery(queryInput);
   if (!query) return { query, results: [], providers: [] as ProviderStatus[], page, hasMore: false };
@@ -180,6 +207,10 @@ export async function searchWeb(queryInput: string, provider: SearchProvider | '
     settled = [...settled, ...await run(fallbacks)];
   }
   const rankingQuery = settled.find((item) => item.status.suggestion)?.status.suggestion ?? query;
-  const results = rankAndMerge(settled.flatMap((item) => item.results), rankingQuery).slice(0, 30);
+  const ranked = rankAndMerge(settled.flatMap((item) => item.results), rankingQuery);
+  // A one-word query is usually a topic/entity search. A page whose title does
+  // not mention the word but whose snippet quotes it once is incidental noise.
+  const relevant = filterIncidentalSingleWordMatches(ranked, rankingQuery);
+  const results = relevant.slice(0, 30);
   return { query, results, providers: settled.map((item) => item.status), page, hasMore: settled.some((item) => item.results.length >= (item.id === 'wikipedia' ? 20 : 10)) };
 }

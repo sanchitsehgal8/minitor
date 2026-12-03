@@ -71,7 +71,7 @@ export function SearchResults({ href, onNavigate }: { readonly href: string; rea
       {data && data.results.length > 0 && <ol className="mt-5 divide-y divide-white/[0.06]">
         {data.results.map((result, index) => <li key={`${result.url}-${index}`} className="py-5">
           <p className="text-xs text-verdigris-bright">{result.source}<span className="px-1.5 text-ash">·</span>{result.providers.map((id) => labels[id]).join(', ')}</p>
-          <a href={result.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block font-body text-lg font-medium text-parchment decoration-verdigris-bright/70 underline-offset-4 hover:text-verdigris-glow hover:underline">
+          <a href={result.url} onClick={(event) => { event.preventDefault(); onNavigate(result.url, { allowUnlisted: true }); }} className="mt-1 inline-block font-body text-lg font-medium text-parchment decoration-verdigris-bright/70 underline-offset-4 hover:text-verdigris-glow hover:underline">
             {result.title}<span className="sr-only"> (opens in a new tab)</span>
           </a>
           <p className="mt-1 break-all font-mono text-[11px] text-ash">{result.url}</p>

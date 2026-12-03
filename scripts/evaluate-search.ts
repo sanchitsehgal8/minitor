@@ -76,6 +76,7 @@ const resultCount = output.reduce((sum, item) => sum + item.results.length, 0);
 const links = output.flatMap((item) => item.top ? [item.top.url] : []);
 const linkResults = await Promise.all(links.map(checkLink));
 const forcedFallback = await searchWeb('secure password manager', 'marginalia');
+const incidentalNoise = await searchWeb('crazyyyy', 'all');
 const avgMs = Math.round(output.reduce((sum, item) => sum + item.ms, 0) / output.length);
 
 console.log('\nRepresentative top results:');
@@ -96,6 +97,7 @@ console.log(JSON.stringify({
   sampledTopLinks: linkResults.length,
   averageLatencyMs: avgMs,
   providerFallback: { count: forcedFallback.results.length, sources: forcedFallback.providers.map((item) => `${item.provider}:${item.ok ? item.count : 'failed'}`) },
+  incidentalOneWordQueryResults: incidentalNoise.results.length,
   providerFailuresAcrossQueries: output.reduce((n, item) => n + item.providers.filter((item) => !item.ok).length, 0),
 }, null, 2));
 

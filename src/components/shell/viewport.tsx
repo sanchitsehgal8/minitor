@@ -3,7 +3,7 @@
 import { motion, type Variants } from 'framer-motion';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 
-import { EMBEDDABLE_SITES } from '@/lib/privacy/embeddable-sites';
+import { EMBEDDABLE_SITES, isKnownEmbeddable } from '@/lib/privacy/embeddable-sites';
 import {
   DEFAULT_ENGINE_ID,
   EMBEDDABLE_ENGINES,
@@ -49,34 +49,32 @@ export function Viewport({
     case 'page':
       if (isMiniTorSearch(view.href)) return <SearchResults href={view.href} onNavigate={onNavigate} />;
       return (
-        <iframe
-          // reloadToken in the key forces a remount, which is the only reliable
-          // way to re-request a cross-origin page we cannot script into.
-          key={`${view.href}-${reloadToken}`}
-          src={view.href}
-          title="Embedded page"
-          className="h-full w-full border-0 bg-white"
-          /*
-           * Scripts and same-origin are needed for real sites to render at all.
-           * `allow-top-navigation` is deliberately withheld, so an embedded
-           * page cannot navigate the shell away from MiniTor.
-           *
-           * `allow-scripts` + `allow-same-origin` together do not sandbox a
-           * frame that is genuinely same-origin — that applies only to our own
-           * `/demo/*` pages, whose content we author. Every third-party page is
-           * cross-origin and therefore still fully isolated: the parent cannot
-           * read it, and it cannot reach the parent. That isolation is exactly
-           * why the privacy console has to label third-party blocking as
-           * simulated.
-           */
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups-to-escape-sandbox"
-          referrerPolicy="no-referrer"
-          loading="eager"
-        />
+        <div className="relative h-full w-full">
+          <iframe
+            // reloadToken in the key forces a remount, which is the only reliable
+            // way to re-request a cross-origin page we cannot script into.
+            key={`${view.href}-${reloadToken}`}
+            src={view.href}
+            title="Embedded page"
+            className="h-full w-full border-0 bg-white"
+            /*
+             * Scripts and same-origin are needed for real sites to render at all.
+             * `allow-top-navigation` is deliberately withheld, so an embedded
+             * page cannot navigate the shell away from MiniTor.
+             */
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups-to-escape-sandbox"
+            referrerPolicy="no-referrer"
+            loading="eager"
+          />
+          {!isKnownEmbeddable(view.href) && <aside className="absolute bottom-3 right-3 flex items-center gap-2 rounded-lg border border-white/10 bg-ink/95 px-3 py-2 text-xs text-ash-light shadow-lift">
+            <span>Some sites block in-app viewing.</span>
+            <a href={view.href} target="_blank" rel="noopener noreferrer" className="text-verdigris-bright underline underline-offset-2">Open outside MiniTor</a>
+          </aside>}
+        </div>
       );
 
     case 'insecure-interstitial':
-      return <InsecureInterstitial href={view.href} onNavigate={onNavigate} />;
+      return <InsecureInterstitial href={view.href} allowUnlisted={view.allowUnlisted} onNavigate={onNavigate} />;
 
     case 'not-embeddable':
       return <NotEmbeddable href={view.href} onNavigate={onNavigate} />;
@@ -458,9 +456,11 @@ function UrlBlock({ href }: { readonly href: string }) {
 
 function InsecureInterstitial({
   href,
+  allowUnlisted,
   onNavigate,
 }: {
   readonly href: string;
+  readonly allowUnlisted?: boolean;
   readonly onNavigate: NavigateFn;
 }) {
   const hostname = safeHostname(href);
@@ -489,12 +489,12 @@ function InsecureInterstitial({
       <UrlBlock href={href} />
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <button type="button" onClick={() => onNavigate(upgradeToHttps(href))} className="btn-primary">
+        <button type="button" onClick={() => onNavigate(upgradeToHttps(href), { allowUnlisted })} className="btn-primary">
           Try https instead
         </button>
         <button
           type="button"
-          onClick={() => onNavigate(href, { allowInsecure: true })}
+          onClick={() => onNavigate(href, { allowInsecure: true, allowUnlisted })}
           className="btn-secondary hover:border-amber/40 hover:text-amber-glow"
         >
           Load it anyway, unencrypted
